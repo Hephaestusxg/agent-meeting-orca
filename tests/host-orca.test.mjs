@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const installer = join(root, 'hosts/orca/install-orca-tools.sh');
+const installer = join(root, 'install-orca-tools.sh');
 const node = process.execPath;
 
 function fixture(t) {
@@ -67,7 +67,8 @@ test('default dry-run prints only, even when paths do not exist', t => {
   assert.match(result.stdout, /VIBECONF_ROOM_ID=/);
   assert.match(result.stdout, /127\.0\.0\.1:7865/);
   assert.match(result.stdout, /127\.0\.0\.1:7864/);
-  assert.ok(result.stdout.includes(join(root, 'mcp-server/server.js')));
+  assert.ok(result.stdout.includes('mcp-server/server.js'));
+  assert.ok(result.stdout.includes('--name') && result.stdout.includes('vibeconferencing'));
   assert.equal(existsSync(join(f.home, '.orca')), false);
   assert.equal(existsSync(join(f.home, '.hermes')), false);
 });
@@ -131,9 +132,15 @@ test('apply propagates CLI failure', t => {
   assert.equal(result.status, 17);
 });
 
-test('all skill tool references exist in the canonical MCP registration table', () => {
-  const skill = readFileSync(resolve(root, 'hosts/orca/SKILL.md'), 'utf8');
-  const server = readFileSync(resolve(root, 'mcp-server/server.js'), 'utf8');
+test('all skill tool references exist in the canonical MCP registration table', t => {
+  const skill = readFileSync(resolve(root, 'skills/meeting/SKILL.md'), 'utf8');
+  const candidates = [process.env.AGENT_MEETING_MCP_SERVER,
+    join(process.env.HOME || '', 'orca/projects/Agent-meeting/mcp-server/server.js'),
+    join(process.env.HOME || '', 'Developer/agent-meeting/mcp-server/server.js'),
+    resolve(root, 'mcp-server/server.js')].filter(Boolean);
+  const serverPath = candidates.find(p => existsSync(p));
+  if (!serverPath) { t.skip('agent-meeting mcp-server/server.js not found on this machine'); return; }
+  const server = readFileSync(serverPath, 'utf8');
   const registered = new Set([...server.matchAll(/server\.tool\(\s*["']([a-z_]+)["']/g)].map(m => m[1]));
   const used = new Set([...skill.matchAll(/mcp__vibeconferencing__([a-z_]+)/g)].map(m => m[1]));
   assert.ok(registered.size > 20);

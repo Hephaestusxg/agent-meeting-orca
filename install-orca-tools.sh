@@ -24,8 +24,8 @@ orca_mcp_command() {
 
 orca_install_usage() {
   cat <<'USAGE'
-Usage: bash hosts/orca/install-orca-tools.sh --bot NAME --electron PATH [options]
-  --server PATH         Default: this checkout's mcp-server/server.js
+Usage: bash install-orca-tools.sh --bot NAME --electron PATH [options]
+  --server PATH         Default: AGENT_MEETING_MCP_SERVER, AGENT_MEETING_HOME, or a common agent-meeting checkout
   --base-url URL        Default: VIBECONF_BASE_URL or http://127.0.0.1:7865
   --supervisor-url URL  Default: VIBECONF_SUPERVISOR_URL or http://127.0.0.1:7864
   --bot-name NAME       Meeting profile/name; default: VIBECONF_BOT_NAME or --bot
@@ -64,7 +64,18 @@ orca_install_main() {
     return 2
   fi
   if [[ -z $server ]]; then
-    server=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)/mcp-server/server.js || return
+    # Standalone fork: no bundled mcp-server. Resolution order: explicit env,
+    # agent-meeting checkout via AGENT_MEETING_HOME, common checkout locations,
+    # then this repo's own path (kept so dry-run always prints something).
+    local here; here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+    for cand in "${AGENT_MEETING_MCP_SERVER:-}" \
+                "${AGENT_MEETING_HOME:+$AGENT_MEETING_HOME/mcp-server/server.js}" \
+                "${HOME}/orca/projects/Agent-meeting/mcp-server/server.js" \
+                "${HOME}/Developer/agent-meeting/mcp-server/server.js" \
+                "$here/mcp-server/server.js"; do
+      [[ -n $cand && -f $cand ]] && { server=$cand; break; }
+    done
+    [[ -n $server ]] || server="$here/mcp-server/server.js"
   fi
   # Absolute paths remain valid when Orca launches from a different directory.
   if [[ $electron != /* || $server != /* ]]; then
