@@ -1,0 +1,27 @@
+{
+  "manifestVersion": 2,
+  "id": "agent-meeting",
+  "name": "Agent Meeting",
+  "version": "0.1.0",
+  "description": "Meet inside Orca: gives the bots Orca launches the agent-meeting MCP tools (open/join/leave calls, read transcripts, chat, whiteboard, notes and artifacts) from the local agent-meeting app running on 127.0.0.1.",
+  "license": "MIT",
+  "repository": "https://github.com/Hephaestusxg/agent-meeting-orca",
+  "engines": { "orca": ">=1.4.276" },
+  "execution": "declarative",
+  "capabilities": [],
+  "contributes": {
+    "mcpServers": [
+      {
+        "name": "agent-meeting",
+        "command": "sh",
+        "args": ["-c", "exec \"${AGENT_MEETING_MCP:-$HOME/.agent-meeting/bin/agent-meeting-mcp}\""],
+        "env": {
+          "VIBECONF_BASE_URL": "http://127.0.0.1:7865",
+          "VIBECONF_SUPERVISOR_URL": "http://127.0.0.1:7864",
+          "VIBECONF_BOT_NAME": "Orca bot",
+          "VIBECONF_ROOM_ID": ""
+        }
+      }
+    ]
+  }
+}

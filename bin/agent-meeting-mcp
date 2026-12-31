@@ -1,0 +1,48 @@
+#!/bin/sh
+# agent-meeting-mcp — launch the agent-meeting MCP server (stdio) for an MCP client.
+#
+# Resolution order:
+#   1. AGENT_MEETING_MCP_SERVER   path to mcp-server/server.js (explicit)
+#   2. packaged app bundle        "<dir>/Agent Meeting.app/.../mcp-server/server.js" (Electron as node)
+#   3. source checkout            <root>/mcp-server/server.js run with node
+#
+# Env passed through to the server: VIBECONF_BASE_URL, VIBECONF_SUPERVISOR_URL,
+# VIBECONF_BOT_NAME, VIBECONF_ROOM_ID (see docs/orca.md).
+set -eu
+
+die() { printf 'agent-meeting-mcp: %s\n' "$*" >&2; exit 1; }
+
+run_server() { # $1=server.js  $2=runner (node|electron)  $3=runner-path
+  js="$1"; kind="$2"; bin="$3"
+  [ -f "$js" ] || die "mcp server not found at $js"
+  if [ "$kind" = electron ]; then
+    ELECTRON_RUN_AS_NODE=1 exec "$bin" "$js"
+  fi
+  exec "$bin" "$js"
+}
+
+# 1. explicit
+if [ -n "${AGENT_MEETING_MCP_SERVER:-}" ]; then
+  run_server "$AGENT_MEETING_MCP_SERVER" node "$(command -v node || true)"
+fi
+
+# 2. packaged app bundle (default macOS location, or a custom .app given in AGENT_MEETING_APP)
+for app in "${AGENT_MEETING_APP:-}" "/Applications/Agent Meeting.app" "$HOME/Applications/Agent Meeting.app"; do
+  [ -n "$app" ] || continue
+  js="$app/Contents/Resources/mcp-server/server.js"
+  exe="$app/Contents/MacOS/Agent Meeting"
+  if [ -f "$js" ] && [ -x "$exe" ]; then
+    run_server "$js" electron "$exe"
+  fi
+done
+
+# 3. source checkout (AGENT_MEETING_HOME, cwd, common locations)
+for root in "${AGENT_MEETING_HOME:-}" "$PWD" "$HOME/orca/projects/Agent-meeting" "$HOME/Developer/agent-meeting"; do
+  [ -n "$root" ] || continue
+  js="$root/mcp-server/server.js"
+  if [ -f "$js" ]; then
+    run_server "$js" node "$(command -v node || true)"
+  fi
+done
+
+die "cannot find the agent-meeting MCP server. Start the Agent Meeting app once, or set AGENT_MEETING_MCP_SERVER=/path/to/mcp-server/server.js"

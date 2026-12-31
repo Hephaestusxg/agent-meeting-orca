@@ -37,6 +37,39 @@ the bot to join a meeting.
 node --test tests/host-orca.test.mjs
 ```
 
+
+## Orca plugin manifest (this repo is one)
+
+`orca-plugin.json` (manifest format 2, `execution: declarative`, `engines.orca >=1.4.276`)
+contributes one MCP server to the bots Orca launches:
+
+```json
+"contributes": { "mcpServers": [ { "name": "agent-meeting",
+  "command": "sh", "args": ["-c", "exec \"${AGENT_MEETING_MCP:-$HOME/.agent-meeting/bin/agent-meeting-mcp}\""],
+  "env": { "VIBECONF_BASE_URL": "http://127.0.0.1:7865", "VIBECONF_BOT_NAME": "Orca bot" } } ] }
+```
+
+`bin/agent-meeting-mcp` is the launcher: it finds the MCP server in the packaged app bundle
+(Electron as node), an explicit `AGENT_MEETING_MCP_SERVER`, or a source checkout
+(`AGENT_MEETING_HOME`), then execs it. Install it once:
+
+```sh
+mkdir -p ~/.agent-meeting/bin && cp bin/agent-meeting-mcp ~/.agent-meeting/bin/ && chmod +x ~/.agent-meeting/bin/agent-meeting-mcp
+```
+
+Then enable the plugin in Orca (Settings → Plugins) and pick which bots/workspaces get
+`agent-meeting` under Settings → MCP servers → From plugins.
+
+Local verification (2026-12-31):
+
+```text
+orca plugin validate .   → valid: true · pluginKey local.agent-meeting · contributes mcpServers agent-meeting
+initialize handshake     → serverInfo {"name":"vibeconferencing"}  (shim → source checkout → mcp-server/server.js)
+node --test tests/host-orca.test.mjs
+```
+
+To list on onorca.dev/plugins: add topic `orca-plugin`, push tag `v1.0.0`.
+
 ## Status / upstream
 
 Early host adapter extracted from agent-meeting Wave L1. Next step: package as an
